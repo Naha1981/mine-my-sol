@@ -175,3 +175,36 @@ revoke execute on function public.can_read_application(uuid) from public, anon;
 grant execute on function public.can_manage_org(uuid) to authenticated;
 grant execute on function public.can_read_project(uuid) to authenticated;
 grant execute on function public.can_read_application(uuid) to authenticated;
+
+-- ===== 4. Take the test rows out of every public surface =====
+-- Two known junk projects, by id. Kept, not deleted, so they can be reopened or removed later.
+--   82ca5d8d-8558-43ee-8f4d-f9a0ad095c3f  "QA Test Loader Operator Contract (test account)"
+--         (created during a QA walkthrough; awarded, public, so it sat in every contractor's list)
+--   0302d677-c0eb-470e-8266-ffb5e7e4ff1a  "Rehearsal draft, delete me" (Kopano workspace; already cancelled)
+update public.projects
+   set visibility = 'invited', status = 'cancelled'
+ where id in ('82ca5d8d-8558-43ee-8f4d-f9a0ad095c3f',
+              '0302d677-c0eb-470e-8266-ffb5e7e4ff1a');
+
+-- The same class of junk by wording: any still-public project whose title or summary carries a
+-- walkthrough marker is moved to invited. Nothing else is touched and no row is deleted. The
+-- NOTICE reports how many rows this moved, so the run leaves a record of what it changed.
+do $$
+declare n int;
+begin
+  update public.projects p
+     set visibility = 'invited'
+   where p.visibility = 'public'
+     and (
+       lower(coalesce(p.title, ''))   like '%test account%'
+       or lower(coalesce(p.summary, '')) like '%test account%'
+       or lower(coalesce(p.title, ''))   like '%test work package%'
+       or lower(coalesce(p.summary, '')) like '%test work package%'
+       or lower(coalesce(p.title, ''))   like '%delete me%'
+       or lower(coalesce(p.summary, '')) like '%delete me%'
+       or lower(coalesce(p.title, ''))   like '%qa walkthrough%'
+       or lower(coalesce(p.summary, '')) like '%qa walkthrough%'
+     );
+  get diagnostics n = row_count;
+  raise notice 'Junk sweep: % public project(s) moved to invited by wording.', n;
+end $$;
