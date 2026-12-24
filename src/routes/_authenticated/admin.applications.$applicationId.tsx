@@ -15,16 +15,18 @@ import { REVIEW_STATUSES, categoryLabel, humanize } from "@/lib/constants";
 import { fmtBytes, fmtDate, fmtDateTime, fmtZAR } from "@/lib/format";
 import { expiryState } from "@/lib/readiness";
 import { Mobilisation } from "@/components/app/Mobilisation";
+import { useMe } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated/admin/applications/$applicationId")({ component: Review });
 
 function Review() {
   const { applicationId } = Route.useParams();
   const qc = useQueryClient();
+  const me = useMe();
   const q = useQuery({
     queryKey: ["admin", "application", applicationId],
     queryFn: async () => {
-      const a = await db.from("applications").select("*, projects(id,title,status,requirements_version), organizations(id,name)").eq("id", applicationId).single();
+      const a = await db.from("applications").select("*, projects(id,title,status,requirements_version,buyer_org_id), organizations(id,name)").eq("id", applicationId).single();
       if (a.error) throw a.error;
       const [docs, reviews, award, cp] = await Promise.all([
         db.from("application_documents").select("id, project_requirements(label,category,mandatory), document_versions(id,version,file_name,mime_type,size_bytes,storage_path,expires_at, documents(id,title,category,verification,verification_note,expires_at))").eq("application_id", applicationId),
@@ -44,7 +46,8 @@ function Review() {
   const refresh = () => qc.invalidateQueries({ queryKey: ["admin"] });
 
   if (q.isLoading) return <Loading />;
-  if (q.isError || !q.data) return <EmptyState title="Application not found" />;
+  // Only the buyer whose project this is may review the application.
+  if (q.isError || !q.data || !me.org || q.data.a.projects?.buyer_org_id !== me.org.id) return <EmptyState title="Application not found" />;
   const { a, docs, reviews, award, cp } = q.data;
   const snap = a.company_snapshot ?? cp ?? {};
 
@@ -120,7 +123,7 @@ function Review() {
                       <div className="flex flex-wrap items-center gap-2">
                         <ExpiryBadge state={expiryState(v?.expires_at ?? doc?.expires_at ?? null)} /><span className="text-xs text-muted-foreground">expires {fmtDate(v?.expires_at ?? doc?.expires_at)}</span>
                         <VerificationBadge v={doc?.verification ?? "unverified"} />
-                        <Button size="sm" variant="ghost" onClick={() => verify(doc.id, "verified")}>Verify</Button>
+                        <Button size="sm" variant="ghost" onClick={() => { const st = expiryState(v?.expires_at ?? doc?.expires_at ?? null); if (st === "expired") { toast.error("This document has expired. Ask the contractor for a current version before verifying it."); return; } verify(doc.id, "verified"); }}>Verify</Button>
                         <Button size="sm" variant="ghost" onClick={() => { const n = window.prompt("Reason for rejecting this document (the contractor can see it)"); if (n) verify(doc.id, "rejected", n); }}>Reject</Button>
                       </div>
                       {doc?.verification_note && <p className="text-xs text-muted-foreground">Note: {doc.verification_note}</p>}
