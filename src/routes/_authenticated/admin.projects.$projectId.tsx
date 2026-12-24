@@ -12,12 +12,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { EmptyState, Field, Loading, PageHeader, Pill, StatusBadge, errMsg } from "@/components/app/ui-bits";
 import { DOC_CATEGORIES, categoryLabel, humanize } from "@/lib/constants";
 import { fmtDate, fmtZAR, fromLocalInput, toLocalInput } from "@/lib/format";
+import { useMe } from "@/lib/session";
 
 export const Route = createFileRoute("/_authenticated/admin/projects/$projectId")({ component: ProjectEditor });
 
 function ProjectEditor() {
   const { projectId } = Route.useParams();
   const qc = useQueryClient();
+  const me = useMe();
   const q = useQuery({
     queryKey: ["admin", "project", projectId],
     queryFn: async () => {
@@ -50,7 +52,9 @@ function ProjectEditor() {
   const set = (k: string) => (e: { target: { value: string } }) => { dirty.current = true; setF((s) => ({ ...s, [k]: e.target.value })); };
 
   if (q.isLoading) return <Loading />;
-  if (q.isError || !q.data) return <EmptyState title="Project not found" body="It may have been removed." />;
+  // Another company's project is not ours to open, even when the database lets us read it
+  // (public opportunities are readable so contractors can browse them).
+  if (q.isError || !q.data || !me.org || q.data.p.buyer_org_id !== me.org.id) return <EmptyState title="Project not found" body="It may have been removed." />;
   const { p, reqs, invited, contractors, apps } = q.data;
 
   async function save(extra: Record<string, unknown> = {}) {
