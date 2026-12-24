@@ -71,15 +71,15 @@ create policy "projects: company read" on public.projects for select to authenti
 
 drop policy if exists "projects: admin insert" on public.projects;
 drop policy if exists "projects: company insert" on public.projects;
-create policy "projects: company insert" on public.projects for insert to authenticated with check (public.is_org_member(buyer_org_id));
+create policy "projects: company insert" on public.projects for insert to authenticated with check (public.is_admin() and public.is_org_member(buyer_org_id));
 
 drop policy if exists "projects: admin update" on public.projects;
 drop policy if exists "projects: company update" on public.projects;
-create policy "projects: company update" on public.projects for update to authenticated using (public.is_org_member(buyer_org_id)) with check (public.is_org_member(buyer_org_id));
+create policy "projects: company update" on public.projects for update to authenticated using (public.is_admin() and public.is_org_member(buyer_org_id)) with check (public.is_admin() and public.is_org_member(buyer_org_id));
 
 drop policy if exists "projects: admin delete drafts" on public.projects;
 drop policy if exists "projects: company delete drafts" on public.projects;
-create policy "projects: company delete drafts" on public.projects for delete to authenticated using (public.is_org_member(buyer_org_id) and status = 'draft');
+create policy "projects: company delete drafts" on public.projects for delete to authenticated using (public.is_admin() and public.is_org_member(buyer_org_id) and status = 'draft');
 
 drop policy if exists "req: viewers read" on public.project_requirements;
 drop policy if exists "req: viewers read" on public.project_requirements;
@@ -87,11 +87,11 @@ create policy "req: viewers read" on public.project_requirements for select to a
 
 drop policy if exists "req: admin insert" on public.project_requirements;
 drop policy if exists "req: company insert" on public.project_requirements;
-create policy "req: company insert" on public.project_requirements for insert to authenticated with check (exists (select 1 from public.projects p where p.id = project_id and public.is_org_member(p.buyer_org_id)));
+create policy "req: company insert" on public.project_requirements for insert to authenticated with check (public.is_admin() and exists (select 1 from public.projects p where p.id = project_id and public.is_org_member(p.buyer_org_id)));
 
 drop policy if exists "req: admin update" on public.project_requirements;
 drop policy if exists "req: company update" on public.project_requirements;
-create policy "req: company update" on public.project_requirements for update to authenticated using (exists (select 1 from public.projects p where p.id = project_id and public.is_org_member(p.buyer_org_id))) with check (exists (select 1 from public.projects p where p.id = project_id and public.is_org_member(p.buyer_org_id)));
+create policy "req: company update" on public.project_requirements for update to authenticated using (public.is_admin() and exists (select 1 from public.projects p where p.id = project_id and public.is_org_member(p.buyer_org_id))) with check (public.is_admin() and exists (select 1 from public.projects p where p.id = project_id and public.is_org_member(p.buyer_org_id)));
 
 -- ===== applications =====
 drop policy if exists "apps: own or admin read" on public.applications;
