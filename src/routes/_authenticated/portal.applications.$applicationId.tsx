@@ -58,7 +58,7 @@ function ApplicationPage() {
   const set = (k: string) => (e: { target: { value: string } }) => setF((s) => ({ ...s, [k]: e.target.value }));
 
   if (q.isLoading || docs.isLoading) return <Loading />;
-  if (q.isError || !q.data) return <EmptyState title="Application not found" />;
+  if (q.isError || !q.data || !me.org || q.data.a.organization_id !== me.org.id) return <EmptyState title="Application not found" />;
   const { a, reqs, ad } = q.data;
   if (!a.projects) return (
     <>

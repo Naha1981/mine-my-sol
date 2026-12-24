@@ -55,6 +55,7 @@ function Landing() {
         .from("projects")
         .select("id,title,summary,location,trade,status,closes_at")
         .eq("visibility", "public")
+        .eq("status", "open")
         .order("closes_at", { ascending: true, nullsFirst: false })
         .limit(20);
       if (error) throw error;
